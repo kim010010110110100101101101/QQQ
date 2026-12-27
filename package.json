@@ -2,7 +2,7 @@
   "name": "qqq-dca",
   "private": true,
   "type": "module",
-  "description": "QQQ 定投策略的历史回测与交互比较",
+  "description": "纳斯达克100 定投策略的历史回测与交互比较",
   "engines": { "node": ">=22" },
   "scripts": {
     "refresh": "node scripts/refresh.mjs",

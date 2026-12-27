@@ -15,7 +15,7 @@ const pct = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + fmt(v * 100, 2) + '
 const tone = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 const detailMoney = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + money(v, 2));
 const repo = 'https://github.com/kim010010110110100101101101/QQQ';
-const zhTitles = { compare: 'QQQ 定投策略对比', orders: '买入明细', method: '回测说明' };
+const zhTitles = { compare: '纳斯达克100 定投策略对比', orders: '买入明细', method: '回测说明' };
 const enTitles = { compare: 'QQQ DCA Strategies', orders: 'Trade Log', method: 'Methodology' };
 let metrics;
 const periods = [36, 60, 120, 180, 0];
@@ -266,7 +266,7 @@ function csv(name, lines) {
   const url = URL.createObjectURL(new Blob(['\ufeff' + body], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `QQQ_${name}_${run.start}_${run.end}.csv`;
+  link.download = `${en ? 'QQQ' : '纳斯达克100'}_${name}_${run.start}_${run.end}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -378,6 +378,7 @@ function rules() {
     <p><b>累计收益率</b>净收益 = 总资产 − 累计投入。累计收益率 = 净收益 ÷ 实际累计投入。图中虚线本金对应月高定投。各策略投入不一，期末金额不能单独衡量资金利用效率。</p>
     <p><b>年化 XIRR</b>每笔实际投入为负现金流，末日总资产为正现金流，按实际相隔天数和一年 365 天求净现值为零的年利率。无有效持有期时显示「—」，过短区间的年化数字容易失真。</p>
     <h2>数据与更新</h2>
+    <p>本项目使用跟踪纳斯达克100指数的基金 QQQ（Invesco QQQ Trust）的实际交易价格和现金分红回测。基金费用、跟踪误差及分红会影响基金收益与指数涨跌幅之间的差异。</p>
     <p>行情取自 <a href="https://finance.yahoo.com/quote/QQQ/history/" target="_blank" rel="noopener">Yahoo Finance · QQQ</a>，共 ${fmt(data.rows.length)} 个交易日，覆盖 ${data.rows[0][0]} 至 ${data.rows.at(-1)[0]}，最新收盘价 ${money(data.rows.at(-1)[4], 2)}。数据可能延迟或修订。</p>
     <p>每月 1 日北京时间 09:37 通过 <a href="${repo}/actions" target="_blank" rel="noopener">GitHub Actions</a> 更新至上月最后一个交易日，手动刷新可更新至最近收盘日。校验失败时保留上次可用版本。<a href="${repo}/blob/main/docs/data/qqq.json" target="_blank" rel="noopener">原始行情表</a> · <a href="${repo}/blob/main/docs/assets/engine.js" target="_blank" rel="noopener">计算代码</a></p>`;
 }

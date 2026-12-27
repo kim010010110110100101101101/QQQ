@@ -1406,6 +1406,12 @@ html[lang='en'] .method b {
     column-gap: 6px;
   }
 }
+@media (min-width: 366px) and (max-width: 380px) {
+  html[lang='zh-CN'] .brand {
+    font-size: 15px;
+    gap: 5px;
+  }
+}
 @media (max-width: 365px) {
   #updated {
     font-size: 0;

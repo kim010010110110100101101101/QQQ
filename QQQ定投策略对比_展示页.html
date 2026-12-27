@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QQQ 定投实验室 · 定投策略对比</title>
-  <meta name="description" data-en="Compare eight QQQ dollar-cost averaging strategies using monthly highs, historical dividends, net profit, cumulative return and XIRR." content="以 QQQ 月内最高价为定投买价，回测回撤暂停、回撤加仓、均线偏离、涨少跌多、价值平均和逐年递增，比较收益率、XIRR 和同本金差额。">
+  <title>纳斯达克100 定投实验室 · 定投策略对比</title>
+  <meta name="description" data-en="Compare eight QQQ dollar-cost averaging strategies using monthly highs, historical dividends, net profit, cumulative return and XIRR." content="以跟踪纳斯达克100指数的 QQQ 月内最高价为定投买价，回测回撤暂停、回撤加仓、均线偏离、涨少跌多、价值平均和逐年递增，比较收益率、XIRR 和同本金差额。">
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiM0OTdlZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNjQ2ZGQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHJ4PSIxMSIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9IiNmZmYiIHRyYW5zZm9ybT0ic2tld1goLTEzKSI+PHJlY3QgeD0iMTQiIHk9IjIxIiB3aWR0aD0iNSIgaGVpZ2h0PSI5IiByeD0iMS41IiBvcGFjaXR5PSIuNyIvPjxyZWN0IHg9IjIyIiB5PSIxNSIgd2lkdGg9IjUiIGhlaWdodD0iMTUiIHJ4PSIxLjUiIG9wYWNpdHk9Ii44OCIvPjxyZWN0IHg9IjMwIiB5PSI5IiB3aWR0aD0iNSIgaGVpZ2h0PSIyMSIgcng9IjEuNSIvPjwvZz48L3N2Zz4K" type="image/svg+xml">
   <style>
 :root {
@@ -1415,6 +1415,12 @@ html[lang='en'] .method b {
     column-gap: 6px;
   }
 }
+@media (min-width: 366px) and (max-width: 380px) {
+  html[lang='zh-CN'] .brand {
+    font-size: 15px;
+    gap: 5px;
+  }
+}
 @media (max-width: 365px) {
   #updated {
     font-size: 0;
@@ -1470,14 +1476,14 @@ html[lang='en'] .method b {
   <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
 </svg>
 <header><div class="wrap bar">
-  <a class="brand" href="#compare"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiM0OTdlZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNjQ2ZGQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHJ4PSIxMSIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9IiNmZmYiIHRyYW5zZm9ybT0ic2tld1goLTEzKSI+PHJlY3QgeD0iMTQiIHk9IjIxIiB3aWR0aD0iNSIgaGVpZ2h0PSI5IiByeD0iMS41IiBvcGFjaXR5PSIuNyIvPjxyZWN0IHg9IjIyIiB5PSIxNSIgd2lkdGg9IjUiIGhlaWdodD0iMTUiIHJ4PSIxLjUiIG9wYWNpdHk9Ii44OCIvPjxyZWN0IHg9IjMwIiB5PSI5IiB3aWR0aD0iNSIgaGVpZ2h0PSIyMSIgcng9IjEuNSIvPjwvZz48L3N2Zz4K" width="34" height="34" alt=""><span data-en="QQQ DCA Lab">QQQ 定投实验室</span></a>
+  <a class="brand" href="#compare"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiM0OTdlZmYiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNjQ2ZGQiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHJ4PSIxMSIgZmlsbD0idXJsKCNnKSIvPjxnIGZpbGw9IiNmZmYiIHRyYW5zZm9ybT0ic2tld1goLTEzKSI+PHJlY3QgeD0iMTQiIHk9IjIxIiB3aWR0aD0iNSIgaGVpZ2h0PSI5IiByeD0iMS41IiBvcGFjaXR5PSIuNyIvPjxyZWN0IHg9IjIyIiB5PSIxNSIgd2lkdGg9IjUiIGhlaWdodD0iMTUiIHJ4PSIxLjUiIG9wYWNpdHk9Ii44OCIvPjxyZWN0IHg9IjMwIiB5PSI5IiB3aWR0aD0iNSIgaGVpZ2h0PSIyMSIgcng9IjEuNSIvPjwvZz48L3N2Zz4K" width="34" height="34" alt=""><span data-en="QQQ DCA Lab">纳斯达克100 定投实验室</span></a>
   <nav aria-label="主导航" data-en-aria="Main navigation"><a href="#compare" data-en="Compare">策略对比</a><a href="#orders" data-en="Trade Log">买入明细</a><a href="#method" data-en="Methodology">回测说明</a></nav>
   <div class="meta"><a href="#method" id="updated" data-en="Loading prices">正在读取行情</a><button id="language" type="button" lang="en" aria-label="Switch to English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>English</span></button><a class="github" aria-label="GitHub 仓库" data-en-aria="GitHub repository" href="https://github.com/kim010010110110100101101101/QQQ" target="_blank" rel="noopener"><svg><use href="#github"/></svg><span>GitHub</span></a></div>
 </div></header>
 <main class="wrap">
   <div id="error" role="alert" hidden></div>
   <div class="intro">
-    <div><h1 id="title" data-en="QQQ DCA Strategies">QQQ 定投策略对比</h1><div class="context" id="context"></div></div>
+    <div><h1 id="title" data-en="QQQ DCA Strategies">纳斯达克100 定投策略对比</h1><div class="context" id="context"></div></div>
     <div class="toolbar"><div class="seg" id="periods" role="group" aria-label="回测年限" data-en-aria="Backtest window"></div><button id="config" class="primary"><svg><use href="#tune"/></svg><span data-en="Settings">调整参数</span></button></div>
   </div>
   <section id="compare">
@@ -1522,7 +1528,7 @@ html[lang='en'] .method b {
   <section id="method" hidden>
     <div class="panel method" id="rules"></div>
   </section>
-  <footer><span data-en="QQQ DCA Lab">QQQ 定投实验室</span><span data-en="For research only. Historical results do not predict future returns or constitute investment advice.">历史回测仅供研究，不代表未来表现，不构成投资建议。</span></footer>
+  <footer><span data-en="QQQ DCA Lab">纳斯达克100 定投实验室</span><span data-en="For research only. Historical results do not predict future returns or constitute investment advice.">历史回测仅供研究，不代表未来表现，不构成投资建议。</span></footer>
 </main>
 <dialog id="settings" aria-labelledby="config-title">
   <form id="options">
@@ -9219,7 +9225,7 @@ const pct = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + fmt(v * 100, 2) + '
 const tone = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 const detailMoney = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + money(v, 2));
 const repo = 'https://github.com/kim010010110110100101101101/QQQ';
-const zhTitles = { compare: 'QQQ 定投策略对比', orders: '买入明细', method: '回测说明' };
+const zhTitles = { compare: '纳斯达克100 定投策略对比', orders: '买入明细', method: '回测说明' };
 const enTitles = { compare: 'QQQ DCA Strategies', orders: 'Trade Log', method: 'Methodology' };
 let metrics;
 const periods = [36, 60, 120, 180, 0];
@@ -9470,7 +9476,7 @@ function csv(name, lines) {
   const url = URL.createObjectURL(new Blob(['\ufeff' + body], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `QQQ_${name}_${run.start}_${run.end}.csv`;
+  link.download = `${en ? 'QQQ' : '纳斯达克100'}_${name}_${run.start}_${run.end}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -9582,6 +9588,7 @@ function rules() {
     <p><b>累计收益率</b>净收益 = 总资产 − 累计投入。累计收益率 = 净收益 ÷ 实际累计投入。图中虚线本金对应月高定投。各策略投入不一，期末金额不能单独衡量资金利用效率。</p>
     <p><b>年化 XIRR</b>每笔实际投入为负现金流，末日总资产为正现金流，按实际相隔天数和一年 365 天求净现值为零的年利率。无有效持有期时显示「—」，过短区间的年化数字容易失真。</p>
     <h2>数据与更新</h2>
+    <p>本项目使用跟踪纳斯达克100指数的基金 QQQ（Invesco QQQ Trust）的实际交易价格和现金分红回测。基金费用、跟踪误差及分红会影响基金收益与指数涨跌幅之间的差异。</p>
     <p>行情取自 <a href="https://finance.yahoo.com/quote/QQQ/history/" target="_blank" rel="noopener">Yahoo Finance · QQQ</a>，共 ${fmt(data.rows.length)} 个交易日，覆盖 ${data.rows[0][0]} 至 ${data.rows.at(-1)[0]}，最新收盘价 ${money(data.rows.at(-1)[4], 2)}。数据可能延迟或修订。</p>
     <p>每月 1 日北京时间 09:37 通过 <a href="${repo}/actions" target="_blank" rel="noopener">GitHub Actions</a> 更新至上月最后一个交易日，手动刷新可更新至最近收盘日。校验失败时保留上次可用版本。<a href="${repo}/blob/main/docs/data/qqq.json" target="_blank" rel="noopener">原始行情表</a> · <a href="${repo}/blob/main/docs/assets/engine.js" target="_blank" rel="noopener">计算代码</a></p>`;
 }

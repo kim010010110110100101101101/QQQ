@@ -59,12 +59,15 @@ def verify_language(page):
         assert not re.search(r'[\u3400-\u9fff]', text), text[:240]
 
     assert page.get_attribute('html', 'lang') == 'zh-CN'
+    assert '纳斯达克100' in page.title() and '纳斯达克100' in page.inner_text('.brand')
+    assert page.inner_text('h1') == '纳斯达克100 定投策略对比'
     page.click('[data-months="60"]')
     page.click('#row-extra')
     page.click('[data-metric=profit]')
     balance = page.inner_text('#val-high')
     page.click('#language')
     assert page.get_attribute('html','lang') == 'en'
+    assert page.inner_text('h1') == 'QQQ DCA Strategies'
     assert '60 mo' in page.inner_text('#context')
     assert page.inner_text('#val-high') == balance
     assert page.locator('#legend [aria-pressed=true]').count() == 2
@@ -118,6 +121,7 @@ def verify_language(page):
     assert '次日开盘' in page.inner_text('#trades')
     assert '30 个月' in page.inner_text('#context')
     assert 'lang=en' not in page.url
+    assert '纳斯达克100' in page.title() and '纳斯达克100' in page.inner_text('footer')
     page.goto(URL,timeout=35000)
     page.wait_for_selector('#plot svg')
     assert page.get_attribute('html','lang') == 'zh-CN'
