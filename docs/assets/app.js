@@ -10,6 +10,7 @@ const money = (v, f = 0) => (v == null ? '—' : (v < 0 ? '−' : '') + '$' + fm
 const signed = (v) => (v > 0 ? '+' : '') + money(v);
 const pct = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + fmt(v * 100, 2) + '%');
 const tone = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+const detailMoney = (v) => (v == null ? '—' : (v > 0 ? '+' : '') + money(v, 2));
 const repo = 'https://github.com/kim010010110110100101101101/QQQ';
 const titles = { compare: 'QQQ 定投策略对比', orders: '买入明细', method: '回测说明' };
 const metrics = { value: '总资产', profit: '净收益', roi: '收益率' };
@@ -82,6 +83,39 @@ function saveURL() {
   if (selected.size !== 1 || !selected.has('high')) url.searchParams.set('show', [...selected].join(','));
   history.replaceState(null, '', url);
 }
+function tooltipHTML(index, compact) {
+  const shown = run.results.filter((s) => selected.has(s.id));
+  const date = shown[0].points[index].date;
+  const format = (key, v) => (key === 'roi' ? pct(v) : key === 'profit' ? detailMoney(v) : money(v, 2));
+  const change = (s, key) => {
+    const current = s.points[index][key];
+    const prev = s.points[index - 1]?.[key];
+    if (current == null || prev == null) return '—';
+    const delta = current - prev;
+    return key === 'roi' ? (delta > 0 ? '+' : '') + fmt(delta * 100, 2) + ' 个百分点' : detailMoney(delta);
+  };
+  if (shown.length === 1) {
+    const s = shown[0],
+      point = s.points[index];
+    const rest = Object.keys(metrics).filter((key) => key !== metric);
+    return `<div class="tip-head"><time>${date}</time><span>${dot(s)}${s.name}</span></div>
+      <div class="tip-main">${metrics[metric]}<b>${format(metric, point[metric])}</b></div>
+      <div>较上月<span>${change(s, metric)}</span></div>
+      <div class="tip-divider">累计投入<span>${money(point.cost, 2)}</span></div>
+      ${rest.map((key) => `<div>${metrics[key]}<span>${format(key, point[key])}</span></div>`).join('')}`;
+  }
+  const row = (s, key, title) => {
+    const v = s.points[index][key];
+    const text = !compact || key === 'roi' ? format(key, v) : key === 'profit' ? signed(v) : money(v);
+    return (
+      `<span>${title}</span><b>${text}</b>` +
+      (compact ? '' : `<span class="tip-diff">${change(s, key)}</span>`)
+    );
+  };
+  return `<div class="tip-list"><time>${date}</time><strong>${metrics[metric]}</strong>${compact ? '' : '<strong>较上月</strong>'}
+    ${shown.map((s) => row(s, metric, dot(s) + s.name)).join('')}
+    ${showCost && metric === 'value' ? row(run.results[0], 'cost', compact ? '基准投入' : '基准累计投入') : ''}</div>`;
+}
 function chart() {
   if (!run || pageName !== 'compare') return;
   $('#principal').hidden = metric !== 'value';
@@ -92,11 +126,13 @@ function chart() {
   $('#pair').innerHTML = (pair ? '恢复全部' : '只看这两项') + icon('arrow');
   $('#toggle').textContent = selected.size === strategies.length ? '只看基准' : '全部显示';
   for (const s of run.results) $(`#row-${s.id}`).setAttribute('aria-pressed', selected.has(s.id));
-  drawChart($('#plot'), run, metric, selected, showCost, (index, active) => {
+  drawChart($('#plot'), run, metric, selected, showCost, (index, active, pinned, compact) => {
     const point = run.results[0].points[index];
     $('#legend-title').textContent = active ? point.date : '期末表现';
     $('#hint').textContent = active
-      ? point.date
+      ? pinned
+        ? '已固定 · 再点同月取消'
+        : '点击固定当前月份'
       : matchMedia('(pointer:coarse)').matches
         ? '点按图表查看逐月数据'
         : '悬停查看逐月数据，点击固定';
@@ -112,6 +148,7 @@ function chart() {
       el.lastElementChild.textContent = secondary;
       el.lastElementChild.className = metric === 'roi' ? '' : tone(p.roi);
     }
+    return active ? tooltipHTML(index, compact) : '';
   });
   saveURL();
 }

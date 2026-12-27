@@ -7,6 +7,49 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 URL = sys.argv[1] if len(sys.argv) > 1 else (ROOT / "QQQ定投策略对比_展示页.html").as_uri()
 
 
+def verify_tooltip(page, width):
+    plot = page.locator('#plot')
+    tip = page.get_by_role('tooltip')
+    plot.scroll_into_view_if_needed()
+    box = plot.bounding_box()
+    first = {'x': 2, 'y': 8}
+    last = {'x': box['width'] - 2, 'y': box['height'] - 12}
+    mobile = width < 760
+
+    def check_position():
+        bounds = tip.bounding_box()
+        assert bounds and page.inner_text('#chartTooltip time') == page.inner_text('#legend-title')
+        assert page.inner_text('#guideDate') == page.inner_text('#legend-title')[:7]
+        for axis, size in [('x','width'), ('y','height')]:
+            assert bounds[axis] >= box[axis] - 1
+            assert bounds[axis] + bounds[size] <= box[axis] + box[size] + 1
+
+    assert not tip.is_visible()
+    if not mobile:
+        plot.hover(position=first)
+        check_position()
+        assert '—' in tip.inner_text()
+        assert '$1,000.00' in tip.inner_text()
+        page.mouse.move(0, 0)
+        assert not tip.is_visible() and not page.is_visible('#guideDate')
+    point = plot.tap if mobile else plot.click
+    point(position=last)
+    check_position()
+    end = page.inner_text('#legend-title')
+    for word in ['月高定投','总资产','累计投入','$120,000.00','净收益','收益率','较上月']:
+        assert word in tip.inner_text()
+    if not mobile:
+        plot.hover(position=first)
+        page.mouse.move(0, 0)
+        assert page.inner_text('#legend-title') == end and tip.is_visible()
+    point(position=last)
+    assert not tip.is_visible()
+    page.click('[data-metric=profit]')
+    point(position=first)
+    assert '净收益' in page.inner_text('.tip-main')
+    page.click('[data-metric=value]')
+
+
 def exercise(page, width):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -25,26 +68,43 @@ def exercise(page, width):
     assert '120 个月' in page.inner_text('#context')
     assert page.evaluate('document.documentElement.scrollWidth') <= width
     print(width, page.inner_text('#updated'), page.inner_text('#val-high').replace('\n',' '))
+    verify_tooltip(page,width)
     page.click('#pair')
     if URL.startswith('http'):
         page.reload(timeout=30000)
         page.wait_for_selector('#plot svg')
     assert page.locator('#legend [aria-pressed=true]').count() == 2
     assert page.locator('#dot-extra, #dot-even').count() == 2
+    page.focus('#plot')
+    page.keyboard.press('ArrowLeft')
+    tip = page.get_by_role('tooltip')
+    assert '回撤加仓' in tip.inner_text() and '同本金平摊' in tip.inner_text()
+    assert '月高定投' not in tip.inner_text()
+    page.keyboard.press('Escape')
     page.click('#toggle')
     if URL.startswith('http'):
         page.reload(timeout=30000)
         page.wait_for_selector('#plot svg')
     assert page.locator('#legend [aria-pressed=true]').count() == 8
+    page.focus('#plot')
+    page.keyboard.press('ArrowLeft')
+    assert tip.locator('.dot').count() == 8
+    assert tip.locator('b').count() == 9
+    assert tip.bounding_box()['height'] < page.locator('#plot').bounding_box()['height']
+    page.keyboard.press('Escape')
     page.click('#row-high')
     assert page.locator('#legend [aria-pressed=true]').count() == 7
     page.click('#toggle')
+    page.click('#toggle')
+    assert page.locator('#legend [aria-pressed=true]').count() == 1
     page.click('[data-metric=roi]')
     assert not page.is_visible('#principal')
     page.focus('#plot')
     page.keyboard.press('ArrowLeft')
     assert page.inner_text('#legend-title') != '期末表现'
+    assert '个百分点' in tip.inner_text() and '收益率' in tip.inner_text()
     page.keyboard.press('Escape')
+    assert not tip.is_visible()
     assert page.inner_text('#legend-title') == '期末表现'
     page.click('[data-sort=rate]')
     assert page.locator('[aria-sort=descending]').count() == 1

@@ -130,12 +130,47 @@ export function drawChart(el, run, metric, selected, showCost, onPoint) {
     base +
     '"/></g>' +
     dots.join('') +
-    '</svg>';
+    '</svg><span id="guideDate" aria-hidden="true" hidden></span>' +
+    '<div id="chartTooltip" role="tooltip" hidden></div>';
   let pinned = false,
-    index = n - 1;
+    index = n - 1,
+    lastState = '';
   const guide = el.querySelector('#guide');
-  function mark(i, active) {
+  const badge = el.querySelector('#guideDate');
+  const tip = el.querySelector('#chartTooltip');
+  const compact = w < 600;
+  tip.classList.toggle('compact', compact);
+  const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+  function positionTip(x, pointerY) {
+    const tw = tip.offsetWidth,
+      th = tip.offsetHeight;
+    const first = series.find((s) => s.id !== 'cost' && s.values[index] != null);
+    const y = first ? Y(first.values[index]) : h / 2;
+    const cursor = pointerY ?? y;
+    const gap = compact ? 8 : 16;
+    const fitsRight = x + gap + tw <= w - 3;
+    const fitsLeft = x - gap - tw >= 3;
+    const tx = fitsRight || (!fitsLeft && x < w / 2) ? x + gap : x - tw - gap;
+    // If neither side fits on a phone, keep the selected point in view vertically.
+    const ty =
+      !fitsLeft && !fitsRight
+        ? y > h / 2
+          ? 26
+          : h - th - 3
+        : cursor - th - 12 >= 26
+          ? cursor - th - 12
+          : cursor + 16;
+    tip.style.left = clamp(tx, 3, w - tw - 3) + 'px';
+    tip.style.top = clamp(ty, 26, h - th - 3) + 'px';
+  }
+  function mark(i, active, pointerY) {
     index = Math.min(n - 1, Math.max(0, i));
+    const state = index + ':' + active + ':' + pinned;
+    if (state === lastState) {
+      if (active) positionTip(X(index), pointerY);
+      return;
+    }
+    lastState = state;
     guide.setAttribute('visibility', active ? 'visible' : 'hidden');
     guide.setAttribute('transform', 'translate(' + X(index) + ' 0)');
     for (const s of series) {
@@ -146,12 +181,19 @@ export function drawChart(el, run, metric, selected, showCost, onPoint) {
       dot.setAttribute('cx', X(index));
       dot.setAttribute('cy', Y(v));
     }
-    onPoint(index, active);
+    const content = onPoint(index, active, pinned, compact);
+    badge.hidden = tip.hidden = !active;
+    if (!active) return;
+    badge.textContent = dates[index].slice(0, 7);
+    badge.style.left = clamp(X(index) - badge.offsetWidth / 2, 0, w - badge.offsetWidth) + 'px';
+    tip.innerHTML = content;
+    positionTip(X(index), pointerY);
   }
   const position = (e) =>
     Math.round(((e.clientX - el.getBoundingClientRect().left - left) / (right - left)) * (n - 1));
   el.onpointermove = (e) => {
-    if (!pinned && e.pointerType !== 'touch') mark(position(e), true);
+    if (!pinned && e.pointerType !== 'touch')
+      mark(position(e), true, e.clientY - el.getBoundingClientRect().top);
   };
   el.onpointerleave = () => {
     if (!pinned) mark(n - 1, false);
@@ -159,7 +201,11 @@ export function drawChart(el, run, metric, selected, showCost, onPoint) {
   el.onclick = (e) => {
     const i = Math.max(0, Math.min(n - 1, position(e)));
     pinned = !pinned || i !== index;
-    mark(pinned ? i : n - 1, pinned);
+    mark(
+      pinned ? i : n - 1,
+      pinned,
+      e.pointerType === 'touch' ? undefined : e.clientY - el.getBoundingClientRect().top,
+    );
   };
   el.onkeydown = (e) => {
     if (e.key === 'Escape') {
