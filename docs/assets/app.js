@@ -14,7 +14,7 @@ const repo = 'https://github.com/kim010010110110100101101101/QQQ';
 const titles = { compare: 'QQQ 定投策略对比', orders: '买入明细', method: '回测说明' };
 const metrics = { value: '总资产', profit: '净收益', roi: '收益率' };
 const periods = [36, 60, 120, 180, 0];
-const selected = new Set(strategies.map((s) => s.id));
+const selected = new Set(['high']);
 const all = () => strategies.forEach((s) => selected.add(s.id));
 let data,
   run,
@@ -52,7 +52,7 @@ function readParams() {
     const ids = query
       .get('show')
       .split(',')
-      .filter((id) => selected.has(id));
+      .filter((id) => strategies.some((s) => s.id === id));
     if (ids.length) {
       selected.clear();
       ids.forEach((id) => selected.add(id));
@@ -66,7 +66,7 @@ function saveURL() {
   url.search = '';
   for (const [k, v] of Object.entries(params)) if (v != null && defaults[k] !== v) url.searchParams.set(k, v);
   if (metric !== 'value') url.searchParams.set('metric', metric);
-  if (selected.size !== strategies.length) url.searchParams.set('show', [...selected].join(','));
+  if (selected.size !== 1 || !selected.has('high')) url.searchParams.set('show', [...selected].join(','));
   history.replaceState(null, '', url);
 }
 function chart() {

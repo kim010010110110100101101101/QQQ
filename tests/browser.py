@@ -15,12 +15,25 @@ def exercise(page, width):
     page.goto(URL, timeout=35000)
     page.wait_for_selector('#plot svg')
     assert page.locator('#summary tbody tr').count() == 5
+    assert page.locator('#legend [aria-pressed=true]').count() == 1
+    assert page.get_attribute('#row-high', 'aria-pressed') == 'true'
+    assert page.locator('#plot circle:not(#dot-cost)').count() == 1
+    assert page.locator('#dot-high').count() == 1
+    assert page.inner_text('#toggle') == '全部显示'
     assert '120 个月' in page.inner_text('#context')
     assert page.evaluate('document.documentElement.scrollWidth') <= width
     print(width, page.inner_text('#updated'), page.inner_text('#val-high').replace('\n',' '))
     page.click('#pair')
+    if URL.startswith('http'):
+        page.reload(timeout=30000)
+        page.wait_for_selector('#plot svg')
     assert page.locator('#legend [aria-pressed=true]').count() == 2
+    assert page.locator('#dot-extra, #dot-even').count() == 2
     page.click('#toggle')
+    if URL.startswith('http'):
+        page.reload(timeout=30000)
+        page.wait_for_selector('#plot svg')
+    assert page.locator('#legend [aria-pressed=true]').count() == 5
     page.click('#row-high')
     assert page.locator('#legend [aria-pressed=true]').count() == 4
     page.click('#toggle')
