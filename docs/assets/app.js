@@ -1,4 +1,4 @@
-import { simulate, defaults, strategies, monthIndex } from './engine.js';
+import { simulate, defaults, strategies, monthIndex, monthlyOverdue } from './engine.js';
 import { drawChart } from './chart.js';
 
 const $ = (s) => document.querySelector(s);
@@ -329,7 +329,7 @@ function rules() {
     <p><b>年化 XIRR</b>每笔实际投入为负现金流，末日总资产为正现金流，按实际相隔天数和一年 365 天求净现值为零的年利率。无有效持有期时显示「—」，过短区间的年化数字容易失真。</p>
     <h2>数据与更新</h2>
     <p>行情取自 <a href="https://finance.yahoo.com/quote/QQQ/history/" target="_blank" rel="noopener">Yahoo Finance · QQQ</a>，共 ${fmt(data.rows.length)} 个交易日，覆盖 ${data.rows[0][0]} 至 ${data.rows.at(-1)[0]}，最新收盘价 ${money(data.rows.at(-1)[4], 2)}。数据可能延迟或修订。</p>
-    <p>美股工作日收盘后通过 <a href="${repo}/actions" target="_blank" rel="noopener">GitHub Actions</a> 更新。校验失败时保持上次可用版本。<a href="${repo}/blob/main/docs/data/qqq.json" target="_blank" rel="noopener">原始行情表</a> · <a href="${repo}/blob/main/docs/assets/engine.js" target="_blank" rel="noopener">计算代码</a></p>`;
+    <p>每月 1 日北京时间 09:37 通过 <a href="${repo}/actions" target="_blank" rel="noopener">GitHub Actions</a> 更新至上月最后一个交易日，手动刷新可更新至最近收盘日。校验失败时保留上次可用版本。<a href="${repo}/blob/main/docs/data/qqq.json" target="_blank" rel="noopener">原始行情表</a> · <a href="${repo}/blob/main/docs/assets/engine.js" target="_blank" rel="noopener">计算代码</a></p>`;
 }
 
 function route() {
@@ -500,7 +500,7 @@ function bind() {
 async function init() {
   data = window.QQQ_DATA || (await fetch('data/qqq.json', { cache: 'no-cache' }).then((r) => r.json()));
   const last = data.rows.at(-1)[0];
-  const stale = Date.now() - Date.parse(last) > 6 * 86400000;
+  const stale = monthlyOverdue(last);
   $('#updated').textContent = (stale ? '行情待更新 · ' : '数据截至 ') + last;
   $('#updated').classList.toggle('stale', stale);
   params = readParams();

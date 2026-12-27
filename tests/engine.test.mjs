@@ -1,13 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { defaults, simulate, xirr, monthIndex } from '../docs/assets/engine.js';
+import { defaults, simulate, xirr, monthIndex, monthlyOverdue } from '../docs/assets/engine.js';
 import { validate, normalize } from '../scripts/refresh.mjs';
 
 const data = JSON.parse(readFileSync('docs/data/qqq.json'));
 const byId = (rows, params) => Object.fromEntries(simulate(rows, params).results.map((s) => [s.id, s]));
 const close = (date, c) => [date, c, c, c, c, 0];
 const near = (a, b, tol = 1e-7) => assert.ok(Math.abs(a - b) < tol, a + ' ≠ ' + b);
+
+test('monthly freshness permits weekends and a first-day release window across years', () => {
+  assert.equal(monthlyOverdue('2026-11-30', new Date('2027-01-01T01:37Z')), false);
+  assert.equal(monthlyOverdue('2026-11-30', new Date('2027-01-01T06:01Z')), true);
+  assert.equal(monthlyOverdue('2026-12-31', new Date('2027-01-31T22:00Z')), false);
+  assert.equal(monthlyOverdue('2026-05-29', new Date('2026-06-20T09:00Z')), false);
+  assert.throws(() => validate({ ...data, symbol: 'OTHER' }));
+});
+
+test('scheduled refresh closes at the UTC month boundary; manual refresh retains later sessions', () => {
+  const prices = [100, 102];
+  const payload = {
+    chart: {
+      result: [
+        {
+          meta: { symbol: 'QQQ', currency: 'USD', dataGranularity: '1d' },
+          timestamp: ['2026-12-31T14:30Z', '2027-01-04T14:30Z'].map((t) => Date.parse(t) / 1000),
+          indicators: { quote: [{ open: prices, high: prices, low: prices, close: prices }] },
+        },
+      ],
+    },
+  };
+  const scheduled = new Date('2027-01-01T01:37Z');
+  const delayed = new Date('2027-01-04T22:00Z');
+  assert.equal(normalize(payload, scheduled, true).rows.at(-1)[0], '2026-12-31');
+  assert.equal(normalize(payload, delayed, true).rows.at(-1)[0], '2026-12-31');
+  assert.equal(normalize(payload, delayed).rows.at(-1)[0], '2027-01-04');
+});
 
 test('historical data is daily, ordered and complete across calendar months', () => {
   validate(data);

@@ -14,7 +14,7 @@ const ny = new Intl.DateTimeFormat('sv-SE', {
   hourCycle: 'h23',
 });
 
-export function normalize(payload, now = new Date()) {
+export function normalize(payload, now = new Date(), monthEnd = false) {
   const r = payload.chart.result?.[0];
   if (r?.meta.symbol !== 'QQQ' || r.meta.currency !== 'USD' || r.meta.dataGranularity !== '1d')
     throw Error('Expected daily QQQ quotes in USD');
@@ -28,9 +28,12 @@ export function normalize(payload, now = new Date()) {
     cash.set(d, (cash.get(d) ?? 0) + event.amount);
   }
   const [today, time] = ny.format(now).split(' ');
+  // The monthly schedule uses UTC on the 1st, which may still be the previous day in New York.
+  const cutoff = monthEnd ? now.toISOString().slice(0, 7) + '-01' : null;
   const rows = [];
   for (let i = 0; i < r.timestamp.length; i++) {
     const date = dateKey(r.timestamp[i]);
+    if (cutoff && date >= cutoff) continue;
     // Skip the in-progress US trading day, including shortly after the close.
     if (date > today || (date === today && time < '16:30')) continue;
     if (![q.open[i], q.high[i], q.low[i], q.close[i]].every(Number.isFinite))
@@ -55,6 +58,7 @@ export function normalize(payload, now = new Date()) {
 
 export function validate(data, previous, now) {
   const { rows } = data;
+  if (data.symbol !== 'QQQ' || data.currency !== 'USD') throw Error('Unexpected instrument or currency');
   if (rows.length < 6500 || rows[0][0] !== '1999-03-10') throw Error('Incomplete price history');
   const dates = new Map();
   for (const [i, row] of rows.entries()) {
@@ -90,9 +94,11 @@ async function refresh() {
       if (e.code !== 'ENOENT') throw e;
     });
   const now = new Date();
+  const monthEnd = process.argv.includes('--month-end');
+  const asOf = monthEnd ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)) : now;
   const query = new URLSearchParams({
     period1: '920937600',
-    period2: Math.floor(now / 1000),
+    period2: Math.floor(asOf / 1000),
     interval: '1d',
     events: 'div,splits,capitalGains',
   });
@@ -103,8 +109,8 @@ async function refresh() {
         signal: AbortSignal.timeout(30000),
       });
       if (!res.ok) throw Error('HTTP ' + res.status);
-      const data = normalize(await res.json(), now);
-      validate(data, old, now);
+      const data = normalize(await res.json(), now, monthEnd);
+      validate(data, old, asOf);
       const json = JSON.stringify(data).replace(',"rows":[', ',"rows":[\n').replaceAll('],[', '],\n[') + '\n';
       await writeFile(target + '.tmp', json);
       await rename(target + '.tmp', target);

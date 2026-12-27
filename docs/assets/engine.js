@@ -28,6 +28,13 @@ export function monthIndex(date) {
   return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 }
 
+// Give the first-of-month build until 06:00 UTC to publish. Month-end may fall on a holiday.
+export function monthlyOverdue(last, now = new Date()) {
+  const ready = new Date(now.getTime() - 6 * 3600000);
+  const boundary = Date.UTC(ready.getUTCFullYear(), ready.getUTCMonth(), 1);
+  return Date.parse(last) < boundary - 5 * 86400000;
+}
+
 // A single positive terminal value and a series of contributions give a monotone equation.
 export function xirr(flows, finalDate, value) {
   const end = Date.parse(finalDate);

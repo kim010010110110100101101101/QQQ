@@ -4,8 +4,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # 22:37 UTC is after 16:30 New York time in both seasons.
-    - cron: '37 22 * * 1-5'
+    # 09:37 Beijing time on the first, after the previous US month's close.
+    - cron: '37 1 1 * *'
 
 concurrency:
   group: qqq-pages
@@ -27,7 +27,12 @@ jobs:
           node-version: 24
       - name: Refresh completed sessions
         if: github.event_name != 'push'
-        run: npm run refresh
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            npm run refresh -- --month-end
+          else
+            npm run refresh
+          fi
       - run: npm test
       - run: npm run build
       - name: Save changed prices and offline page
