@@ -14,7 +14,9 @@ def exercise(page, width):
     page.set_default_timeout(8000)
     page.goto(URL, timeout=35000)
     page.wait_for_selector('#plot svg')
-    assert page.locator('#summary tbody tr').count() == 5
+    assert page.locator('#summary tbody tr').count() == 8
+    assert page.locator('#strategy option').count() == 8
+    assert '同本金差额' in page.inner_text('#summary')
     assert page.locator('#legend [aria-pressed=true]').count() == 1
     assert page.get_attribute('#row-high', 'aria-pressed') == 'true'
     assert page.locator('#plot circle:not(#dot-cost)').count() == 1
@@ -33,9 +35,9 @@ def exercise(page, width):
     if URL.startswith('http'):
         page.reload(timeout=30000)
         page.wait_for_selector('#plot svg')
-    assert page.locator('#legend [aria-pressed=true]').count() == 5
+    assert page.locator('#legend [aria-pressed=true]').count() == 8
     page.click('#row-high')
-    assert page.locator('#legend [aria-pressed=true]').count() == 4
+    assert page.locator('#legend [aria-pressed=true]').count() == 7
     page.click('#toggle')
     page.click('[data-metric=roi]')
     assert not page.is_visible('#principal')
@@ -49,7 +51,8 @@ def exercise(page, width):
     with page.expect_download() as dl:
         page.click('#export')
     csv = dl.value.path().read_text(encoding='utf-8-sig')
-    assert len(csv.splitlines()) == 6 and '年化 XIRR' in csv
+    assert len(csv.splitlines()) == 9 and '年化 XIRR' in csv
+    assert '同本金差额' in csv and '价值平均' in csv and '均线偏离' in csv
     page.click('[data-log=extra]')
     page.wait_for_selector('#orders #trades tbody')
     assert page.input_value('#strategy') == 'extra'
@@ -61,6 +64,9 @@ def exercise(page, width):
     page.select_option('#strategy','pause')
     page.select_option('#event','暂停')
     assert '本月跳过' in page.inner_text('#trades')
+    for strategy, reason in [('ma', '日均线'), ('change', '上月价格'), ('value', '上月末'), ('growth', '每满 12 个月')]:
+        page.select_option('#strategy',strategy)
+        assert reason in page.inner_text('#trades')
     page.click('nav a[href="#method"]')
     page.wait_for_selector('#method h2')
     assert '同本金平摊' in page.inner_text('#rules')
@@ -72,6 +78,10 @@ def exercise(page, width):
     page.fill('[name=start]','2020-01')
     page.fill('[name=end]','2022-06')
     page.fill('[name=step]','8')
+    page.fill('[name=maDays]','100')
+    page.fill('[name=tilt]','25')
+    page.fill('[name=targetGrowth]','0')
+    page.fill('[name=raise]','0')
     page.select_option('[name=dividend]','no')
     assert '−24%' in page.inner_text('#tiers')
     page.click('[type=submit]')
@@ -80,6 +90,10 @@ def exercise(page, width):
         page.reload(timeout=30000)
         page.wait_for_selector('#plot svg')
         assert '30 个月' in page.inner_text('#context')
+    assert '100 日均线' in page.inner_text('#row-ma')
+    assert '25%' in page.inner_text('#row-change')
+    assert '0%' in page.inner_text('#row-value')
+    assert page.inner_text('#val-growth') == page.inner_text('#val-high')
     page.click('#config')
     page.click('#reset')
     page.click('[type=submit]')

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QQQ 定投实验室 · 定投策略对比</title>
-  <meta name="description" content="回测 QQQ 月内最高价定投、回撤暂停、回撤加仓、月初定投和同本金平摊，比较资产走势、收益率和 XIRR。">
+  <meta name="description" content="以 QQQ 月内最高价为定投买价，回测回撤暂停、回撤加仓、均线偏离、涨少跌多、价值平均和逐年递增，比较收益率、XIRR 和同本金差额。">
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -54,7 +54,7 @@
     <div class="panel tablepanel">
       <div class="heading"><h2>回测结果</h2><span class="swipe">左右滑动查看更多</span><button class="outline" id="export"><svg><use href="#download"/></svg>导出 CSV</button></div>
       <div class="scroll"><table id="summary"><thead></thead><tbody></tbody></table></div>
-      <div class="note"><svg><use href="#info"/></svg><span>月内最高价仅供事后比较，当月数据会随行情变化。收益率按实际投入计算，年化使用 XIRR。<a href="#method">查看口径</a></span></div>
+      <div class="note"><svg><use href="#info"/></svg><span>同本金差额按各策略的总投入分别计算，对照为等额月高定投。月高仅能事后确定，当月数据会变化。<a href="#method">查看口径</a></span></div>
     </div>
   </section>
   <section id="orders" hidden>
@@ -67,7 +67,7 @@
       <div class="scroll"><table id="trades"><thead></thead><tbody></tbody></table></div>
       <div class="pager"><button class="outline" id="prev">上一页</button><span id="page"></span><button class="outline" id="next">下一页</button></div>
     </div>
-    <p class="subnote">按交易日倒序排列，暂停行只标记跳过的月高，不计为成交。分红按所选口径单独处理，不计为外部投入。</p>
+    <p class="subnote">按交易日倒序排列。暂停和跳过只标记当月最高价所在日，不计为成交。分红不计为外部投入。</p>
   </section>
   <section id="method" hidden>
     <div class="panel method" id="rules"></div>
@@ -79,7 +79,7 @@
     <div class="heading"><h2 id="config-title">调整回测参数</h2><button type="button" id="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
     <div class="formgrid">
       <label>起始月份<input name="start" type="month" required></label><label>截止月份<input name="end" type="month" required></label>
-      <label>每月定投（美元）<input name="amount" type="number" min="1" max="1000000" step="1" required></label>
+      <label>基准月投（美元）<input name="amount" type="number" min="1" max="1000000" step="1" required></label>
       <label>分红处理<select name="dividend"><option value="yes">除息日收盘再投资</option><option value="no">保留为现金</option></select></label>
       <h3>回撤暂停</h3>
       <label>回撤达到（%）<input name="stop" type="number" min="1" max="99" required></label><label>从低点反弹（%）<input name="resume" type="number" min="1" max="100" required></label>
@@ -87,6 +87,17 @@
       <h3>回撤加仓</h3>
       <label>每档回撤（%）<input name="step" type="number" min="1" max="33" required></label><div id="tiers"></div>
       <p>相对历史收盘高点分三档追加，每轮每档一次，收复前高后重置。</p>
+      <h3>均线偏离与涨少跌多</h3>
+      <label>均线天数（交易日）<input name="maDays" type="number" min="2" max="500" required></label>
+      <label>偏离阈值（%）<input name="band" type="number" min="1" max="50" required></label>
+      <label>增减幅度（%）<input name="tilt" type="number" min="1" max="100" required></label>
+      <p>均线策略在偏离达到阈值时调额，涨少跌多按上月涨跌调额。两者使用同一增减幅度。</p>
+      <h3>价值平均</h3>
+      <label>目标年增速（%）<input name="targetGrowth" type="number" min="0" max="30" required></label>
+      <label>月投上限（倍）<input name="cap" type="number" min="1" max="10" required></label>
+      <p>按上月末资产补足目标差额，超过目标就跳过，不卖出。</p>
+      <h3>逐年递增</h3>
+      <label>每年提高月投（%）<input name="raise" type="number" min="0" max="20" required></label>
     </div>
     <div id="form-error" role="alert"></div>
     <div class="submit"><button type="button" class="plain" id="reset">恢复默认</button><button class="primary" type="submit">应用参数</button></div>

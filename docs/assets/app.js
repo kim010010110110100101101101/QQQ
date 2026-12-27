@@ -14,6 +14,18 @@ const repo = 'https://github.com/kim010010110110100101101101/QQQ';
 const titles = { compare: 'QQQ 定投策略对比', orders: '买入明细', method: '回测说明' };
 const metrics = { value: '总资产', profit: '净收益', roi: '收益率' };
 const periods = [36, 60, 120, 180, 0];
+const numericFields = [
+  'amount',
+  'stop',
+  'resume',
+  'step',
+  'maDays',
+  'band',
+  'tilt',
+  'targetGrowth',
+  'cap',
+  'raise',
+];
 const selected = new Set(['high']);
 const all = () => strategies.forEach((s) => selected.add(s.id));
 let data,
@@ -35,7 +47,8 @@ const minMonth = () => data.rows[0][0].slice(0, 7),
 
 function readParams() {
   const p = { ...defaults };
-  for (const key of ['amount', 'stop', 'resume', 'step']) {
+  for (const key of numericFields) {
+    if (!query.has(key)) continue;
     const n = Number(query.get(key)),
       input = fields[key];
     if (Number.isInteger(n) && n >= Number(input.min) && n <= Number(input.max)) p[key] = n;
@@ -103,12 +116,17 @@ function chart() {
   saveURL();
 }
 function summary() {
-  const [, , extra, , even] = run.results;
+  const extra = run.results.find((s) => s.id === 'extra');
+  const even = run.results.find((s) => s.id === 'even');
+  const p = run.p;
   const subtitles = {
     high: '每月最高价买入',
     pause: '',
     extra: '',
-    open: '首个交易日开盘',
+    ma: `${p.maDays} 日均线 ±${p.band}%`,
+    change: `按上月涨跌调 ${p.tilt}%`,
+    value: `目标年增 ${p.targetGrowth}% · 上限 ${p.cap} 倍`,
+    growth: `每年调增 ${p.raise}%`,
     even: `每月 ${money(even.cost / run.months, Number.isInteger(run.bonus / run.months) ? 0 : 2)}`,
   };
   $('#legend').innerHTML = run.results
@@ -138,6 +156,7 @@ const columns = {
   profit: '净收益',
   roi: '累计收益率',
   rate: '年化 XIRR',
+  matched: '同本金差额',
 };
 function drawTable() {
   sorted = [...run.results];
@@ -161,7 +180,8 @@ function drawTable() {
     <td>${dot(s)}${s.name}${s.id === 'high' ? '<span class="badge">基准</span>' : ''}</td>
     <td>${s.buys}</td><td>${money(s.cost)}</td><td><b>${money(s.value)}</b></td>
     <td class="${tone(s.profit)}">${signed(s.profit)}</td><td class="${tone(s.roi)}">${pct(s.roi)}</td>
-    <td class="${tone(s.rate)}"><b>${pct(s.rate)}</b></td><td><button class="plain" data-log="${s.id}" aria-label="查看${s.name}明细">明细 ${icon('arrow')}</button></td></tr>`,
+    <td class="${tone(s.rate)}"><b>${pct(s.rate)}</b></td>
+    <td class="${tone(s.matched)}">${signed(s.matched)}</td><td><button class="plain" data-log="${s.id}" aria-label="查看${s.name}明细">明细 ${icon('arrow')}</button></td></tr>`,
     )
     .join('');
 }
@@ -187,6 +207,12 @@ function exportSummary() {
       '暂停%',
       '反弹%',
       '加仓档距%',
+      '均线天数',
+      '偏离阈值%',
+      '调额幅度%',
+      '目标年增%',
+      '单月上限倍数',
+      '每年递增%',
       '分红再投',
     ],
     ...sorted.map((s) => [
@@ -196,12 +222,10 @@ function exportSummary() {
       s.value.toFixed(2),
       s.profit.toFixed(2),
       ...[s.roi, s.rate].map((v) => (v == null ? '' : (v * 100).toFixed(4) + '%')),
+      s.matched?.toFixed(2),
       run.start,
       run.end,
-      p.amount,
-      p.stop,
-      p.resume,
-      p.step,
+      ...numericFields.map((key) => p[key]),
       p.reinvest ? '是' : '否',
     ]),
   ]);
@@ -238,7 +262,7 @@ function trades(page = 1) {
       .slice((logPage - 1) * pageSize, logPage * pageSize)
       .map(
         (o) => `<tr>
-    <td>${o.date}</td><td class="${o.kind === '加仓' ? 'pos' : o.kind === '暂停' ? 'neg' : ''}">${o.kind}</td>
+    <td>${o.date}</td><td class="${o.kind === '加仓' ? 'pos' : !o.amount ? 'neg' : ''}">${o.kind}</td>
     <td>${o.amount ? fmt(o.price, 3) : '—'}</td><td>${fmt(o.amount, 2)}</td><td>${fmt(o.units, 5)}</td><td>${fmt(o.cost, 2)}</td><td>${o.reason}</td></tr>`,
       )
       .join('') || '<tr><td colspan="7">当前筛选没有记录</td></tr>';
@@ -250,12 +274,17 @@ function trades(page = 1) {
 function rules() {
   const p = run.p;
   $('#rules').innerHTML = `<h2>策略如何买入</h2>
-    <p>${dot(strategies[0])}<b>月高定投</b>每个自然月按最高的盘中价投入 ${money(p.amount)}，同价取最早一天。这个价格事前无法确定，只用于衡量买在高位的影响。含本月截至最新一天的最高价，月内结果可能修订。</p>
+    <p><b>统一买价</b>故意用当月最贵的盘中价模拟每月定投，比较在不利买价下改变投入规则的效果。只有回撤加仓的额外订单按触发后的下一交易日开盘价成交。月高事后才能确定，未结束月份的结果会变化。</p>
+    <p>${dot(strategies[0])}<b>月高定投</b>每月固定投入 ${money(p.amount)}，最高价相同取最早一天。</p>
     <p>${dot(strategies[1])}<b>回撤暂停</b>在月高定投基础上，收盘价从本轮高点下跌至少 ${p.stop}% 后暂停，从暂停期间最低收盘价反弹至少 ${p.resume}% 后恢复，并从恢复日开始跟踪新一轮高点。用月高日前一交易日的收盘状态决定整月是否跳过，不补投，未投入资金不进入账户。</p>
     <p>${dot(strategies[2])}<b>回撤加仓</b>保留月高定投。相对上市以来最高收盘价，每次回撤首次达到 ${[1, 2, 3].map((n) => p.step * n + '%').join('、')} 时，分别于下一交易日开盘追加 ${[1, 2, 3].map((n) => money(p.amount * n)).join('、')}。同日跨档逐笔叠加，收盘回到或突破前高才重置。假设另有可用资金。</p>
-    <p>${dot(strategies[3])}<b>月初定投</b>按每月首个交易日开盘价投入 ${money(p.amount)}，不需要预知当月高点。</p>
-    <p>${dot(strategies[4])}<b>同本金平摊</b>把加仓策略在本区间的全部额外投入均分到每个月，同样按月内最高价买入。总预算是事后已知的，用来比较相同本金在不同时间投入的结果。</p>
+    <p>${dot(strategies[3])}<b>同本金平摊</b>把回撤加仓在本区间的全部额外投入均分到每个月。总预算事后才能确定。</p>
+    <p>${dot(strategies[4])}<b>均线偏离</b>对比上月末收盘价和截至该日的 ${p.maDays} 个交易日收盘均价。低于均线至少 ${p.band}% 时多投 ${p.tilt}%，高于均线至少 ${p.band}% 时少投 ${p.tilt}%，否则按基准金额投入。</p>
+    <p>${dot(strategies[5])}<b>涨少跌多</b>上月末收盘价较前一个月末上涨时少投 ${p.tilt}%，下跌时多投 ${p.tilt}%，持平则按基准投入。两种调额策略均使用拆股调整后的价格，不计分红涨跌，历史不足时按基准投入。</p>
+    <p>${dot(strategies[6])}<b>价值平均</b>采用只买不卖的变体。目标从零开始，每月将上月目标按年增 ${p.targetGrowth}% 折算为月复利后加 ${money(p.amount)}。用本月目标减去上月末账户资产，正差额最多投入 ${money(p.amount * p.cap)}，达标则跳过。目标增速是计算假设，实际收益可能不同。</p>
+    <p>${dot(strategies[7])}<b>逐年递增</b>第一年月投 ${money(p.amount)}。自回测开始每满 12 个月，将上年月投金额提高 ${p.raise}%，逐年复合计算。</p>
     <h2>收益与时间口径</h2>
+    <p><b>同本金差额</b>策略期末资产减去把该策略实际总投入均分到每个月、按月高买入的期末资产。正值说明多赚，负值说明少赚。「同本金平摊」一行只针对回撤加仓，这一列对每个策略分别计算。资金投入时间仍有差异，不计备用金成本。</p>
     <p><b>区间</b>年限按自然月计算，含最新有行情的月份。10 年取 120 个月，不满整月的首尾按实际天数计。交易日以美东时间为准。回撤信号按拆股调整后的收盘价，使用区间前历史预热状态，持仓和本金从区间首日清零。</p>
     <p><b>总资产</b>持有份额 × 当日收盘价 + 留存现金。按月展示最后一个可用交易日的数值。美元计价，允许碎股，不计交易费、税费、汇率、滑点和现金利息。</p>
     <p><b>分红</b>以除息前持仓计算，假设在除息日${p.reinvest ? '收盘时按收盘价再投资' : '直接计入现金，之后不再投资'}，忽略实际到账时间差。拆股已在历史价格中反映，分红不重复计入本金。</p>
@@ -311,7 +340,7 @@ function populate(p) {
   }
   fields.start.value = simulate(data.rows, p).start.slice(0, 7);
   fields.end.value = p.end || maxMonth();
-  for (const k of ['amount', 'resume', 'stop', 'step']) fields[k].value = p[k];
+  for (const k of numericFields) fields[k].value = p[k];
   fields.dividend.value = p.reinvest ? 'yes' : 'no';
   $('#form-error').textContent = '';
   tierText();
@@ -327,7 +356,7 @@ function configure(e) {
   const count = monthIndex(end) - monthIndex(start) + 1;
   const preset = end === maxMonth() && (periods.includes(count) || start === minMonth());
   params = preset ? { months: start === minMonth() ? 0 : count } : { months: null, start, end };
-  for (const k of ['amount', 'resume', 'stop', 'step']) params[k] = Number(fields[k].value);
+  for (const k of numericFields) params[k] = Number(fields[k].value);
   params.reinvest = fields.dividend.value === 'yes';
   $('#settings').close();
   calculate();
@@ -423,6 +452,7 @@ function bind() {
   $('#config').onclick = () => {
     populate(params);
     $('#settings').showModal();
+    $('.formgrid').scrollTop = 0;
   };
   $('#dismiss').onclick = () => $('#settings').close();
   $('#reset').onclick = () => populate(defaults);

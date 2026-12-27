@@ -1,11 +1,27 @@
 // Input prices are already split-adjusted. Cash distributions are per share on ex-date.
-export const defaults = { months: 120, amount: 1000, stop: 10, resume: 8, step: 10, reinvest: true };
+export const defaults = {
+  months: 120,
+  amount: 1000,
+  stop: 10,
+  resume: 8,
+  step: 10,
+  reinvest: true,
+  maDays: 200,
+  band: 10,
+  tilt: 50,
+  targetGrowth: 8,
+  cap: 3,
+  raise: 5,
+};
 export const strategies = [
   { id: 'high', name: '月高定投', color: '#285df1' },
   { id: 'pause', name: '回撤暂停', color: '#e38022' },
   { id: 'extra', name: '回撤加仓', color: '#009c84' },
-  { id: 'open', name: '月初定投', color: '#8756d7' },
   { id: 'even', name: '同本金平摊', color: '#54819d' },
+  { id: 'ma', name: '均线偏离', color: '#8756d7' },
+  { id: 'change', name: '涨少跌多', color: '#d24c86' },
+  { id: 'value', name: '价值平均', color: '#869123' },
+  { id: 'growth', name: '逐年递增', color: '#008bbf' },
 ];
 
 export function monthIndex(date) {
@@ -43,7 +59,18 @@ function annotate(rows, p) {
     fired = 0,
     pending = [];
   return rows.map(([date, open, high, low, close, div], index) => {
-    const bar = { date, open, high, low, close, div, paused, pending, signalDate: rows[index - 1]?.[0] };
+    const bar = {
+      date,
+      open,
+      high,
+      low,
+      close,
+      div,
+      paused,
+      pending,
+      index,
+      signalDate: rows[index - 1]?.[0],
+    };
     if (paused) {
       trough = Math.min(trough, close);
       if (close + 1e-9 >= trough * (1 + p.resume / 100)) {
@@ -70,13 +97,69 @@ function annotate(rows, p) {
   });
 }
 
+// The sizing rules see only completed months. The adverse fill is chosen separately.
+function signals(rows, i, maDays) {
+  if (!i) return { change: null, deviation: null };
+  const prev = rows[i - 1];
+  const key = prev[0].slice(0, 7);
+  let j = i - 2;
+  while (j >= 0 && rows[j][0].startsWith(key)) j--;
+  const change = j < 0 ? null : prev[4] / rows[j][4] - 1;
+  const sma = i < maDays ? null : rows.slice(i - maDays, i).reduce((a, r) => a + r[4], 0) / maDays;
+  return { change, deviation: sma == null ? null : prev[4] / sma - 1 };
+}
+
+function monthlyTicket(id, p, m, index, prevValue, target, bonusPerMonth) {
+  const base = p.amount;
+  const dollars = (n) => '$' + n.toFixed(2);
+  if (id === 'even') {
+    return [base + bonusPerMonth, '按月平摊加仓预算'];
+  }
+  if (id === 'ma' || id === 'change') {
+    const ma = id === 'ma';
+    const signal = ma ? m.deviation : m.change;
+    if (signal === null) return [base, '历史不足，按基准金额买入'];
+    const direction = ma && Math.abs(signal) + 1e-10 < p.band / 100 ? 0 : Math.sign(signal);
+    const multiple = 1 - (direction * p.tilt) / 100;
+    const label = ma ? '上月末相对 ' + p.maDays + ' 日均线偏离 ' : '上月价格涨跌 ';
+    return [base * multiple, label + (signal * 100).toFixed(2) + '%，投入 ' + multiple.toFixed(2) + ' 倍'];
+  }
+  if (id === 'value') {
+    const gap = target - prevValue;
+    const amount = Math.max(0, Math.min(gap, base * p.cap));
+    const action = gap <= 0 ? '，达标跳过' : gap > base * p.cap ? '，触及投入上限' : '，补足差额';
+    return [amount, '目标 ' + dollars(target) + '，上月末 ' + dollars(prevValue) + action];
+  }
+  if (id === 'growth') {
+    const year = Math.floor(index / 12);
+    return [
+      base * (1 + p.raise / 100) ** year,
+      '第 ' + (year + 1) + ' 年，每满 12 个月调增 ' + p.raise + '%',
+    ];
+  }
+  return [base, '月内最高价'];
+}
+
 export function simulate(rows, options = {}) {
   const p = { ...defaults, ...options };
   if (
     ![p.amount, p.stop, p.resume, p.step].every((v) => Number.isFinite(v) && v > 0) ||
     p.step > 33 ||
     p.stop > 99 ||
-    p.resume > 100
+    p.resume > 100 ||
+    ![p.maDays, p.band, p.tilt, p.targetGrowth, p.cap, p.raise].every(Number.isInteger) ||
+    p.maDays < 2 ||
+    p.maDays > 500 ||
+    p.band < 1 ||
+    p.band > 50 ||
+    p.tilt < 1 ||
+    p.tilt > 100 ||
+    p.targetGrowth < 0 ||
+    p.targetGrowth > 30 ||
+    p.cap < 1 ||
+    p.cap > 10 ||
+    p.raise < 0 ||
+    p.raise > 20
   )
     throw Error('请检查回测参数');
   const end = p.end || rows.at(-1)[0].slice(0, 7);
@@ -90,7 +173,8 @@ export function simulate(rows, options = {}) {
   let bonus = 0;
   for (const day of days) {
     const key = day.date.slice(0, 7);
-    if (key !== months.at(-1)?.key) months.push({ key, first: day, high: day, days: [] });
+    if (key !== months.at(-1)?.key)
+      months.push({ key, high: day, days: [], ...signals(rows, day.index, p.maDays) });
     const m = months.at(-1);
     if (day.high > m.high.high) m.high = day;
     m.days.push(day);
@@ -107,7 +191,19 @@ export function simulate(rows, options = {}) {
       additions = 0;
     const log = [],
       points = [];
-    for (const m of months) {
+    let target = 0;
+    const monthlyGrowth = (1 + p.targetGrowth / 100) ** (1 / 12);
+    for (const [index, m] of months.entries()) {
+      target = target * monthlyGrowth + p.amount;
+      const [amount, reason] = monthlyTicket(
+        s.id,
+        p,
+        m,
+        index,
+        points.at(-1)?.value ?? 0,
+        target,
+        bonus / months.length,
+      );
       for (const d of m.days) {
         // Purchases made on the ex-date are not entitled to that day's distribution.
         const earned = shares * d.div;
@@ -128,20 +224,13 @@ export function simulate(rows, options = {}) {
             );
           }
         }
-        if (s.id === 'open') {
-          if (d === m.first) order(p.amount, d.open, '定投', '月初首个交易日开盘');
-        } else if (d === m.high) {
+        if (d === m.high) {
           if (s.id === 'pause' && d.paused) {
             skipped++;
             order(0, d.high, '暂停', '前一交易日收盘仍在暂停期，本月跳过');
           } else {
-            const even = s.id === 'even';
-            order(
-              p.amount + (even ? bonus / months.length : 0),
-              d.high,
-              '定投',
-              even ? '按月平摊加仓预算，月内最高价' : '月内最高价',
-            );
+            if (!amount) skipped++;
+            order(amount, d.high, amount ? '定投' : '跳过', reason);
           }
         }
         income += earned;
@@ -164,6 +253,12 @@ export function simulate(rows, options = {}) {
     const rate = xirr(log, final.date, final.value);
     return { ...s, ...final, shares, cash, income, buys, skipped, additions, rate, points, log };
   });
+  // Fractional shares and proportional distributions let us scale the fixed monthly baseline exactly.
+  const base = results.find((s) => s.id === 'high');
+  for (const s of results) {
+    const diff = s.value - base.value * (s.cost / base.cost);
+    s.matched = s.cost === 0 ? null : Math.abs(diff) < 0.005 ? 0 : diff;
+  }
   return {
     results,
     bonus,

@@ -36,7 +36,7 @@ test('US regular session is excluded until 16:30 New York time', () => {
   assert.equal(normalize(payload, new Date('2025-07-01T20:30Z')).rows.length, 1);
 });
 
-test('intraday high (first tie) and month-open use different actual trades', () => {
+test('all monthly orders use the first occurrence of the highest intraday price', () => {
   const rows = [
     ['2020-01-02', 80, 100, 79, 99, 0],
     ['2020-01-03', 90, 125, 87, 90, 0],
@@ -46,7 +46,77 @@ test('intraday high (first tie) and month-open use different actual trades', () 
   assert.equal(r.high.log[0].date, '2020-01-03');
   near(r.high.value, 800);
   near(r.high.roi, -0.2);
-  near(r.open.value, 1250);
+  assert.equal(Object.keys(r).length, 8);
+  for (const strategy of Object.values(r)) {
+    const order = strategy.log.find((o) => o.kind === '定投');
+    assert.equal(order.date, '2020-01-03');
+    assert.equal(order.price, 125);
+  }
+});
+
+test('both variable plans use the previous close and warm up before the chosen window', () => {
+  const rows = [100, 80, 120, 120, 60].map((v, i) => close('2022-0' + (i + 1) + '-01', v));
+  const p = { maDays: 2, band: 10, tilt: 50 };
+  const r = byId(rows, p);
+  for (const id of ['ma', 'change']) {
+    assert.deepEqual(
+      r[id].log.map((o) => o.amount),
+      [1000, 1000, 1500, 500, 1000],
+    );
+    const late = byId(rows, { ...p, months: 3 })[id];
+    assert.deepEqual(
+      late.log.map((o) => o.amount),
+      [1500, 500, 1000],
+    );
+  }
+  const alt = byId(rows, { ...p, band: 15, tilt: 100 });
+  assert.deepEqual(
+    alt.ma.log.map((o) => o.amount),
+    [1000, 1000, 1000, 0, 1000],
+  );
+  assert.deepEqual(
+    alt.change.log.map((o) => o.amount),
+    [1000, 1000, 2000, 0, 1000],
+  );
+  assert.equal(alt.change.skipped, 1);
+  const noBuy = byId(rows, { ...p, tilt: 100, start: '2022-04', end: '2022-04' }).ma;
+  assert.equal(noBuy.matched, null);
+  assert.equal(noBuy.roi, null);
+});
+
+test('value averaging uses previous month-end wealth, skips excess, caps shortfalls and never sells', () => {
+  const rows = [100, 300, 20, 15].map((v, i) => close('2021-0' + (i + 1) + '-01', v));
+  const plan = byId(rows, { targetGrowth: 0, cap: 2 }).value;
+  assert.deepEqual(
+    plan.log.map((o) => o.amount),
+    [1000, 1000, 0, 2000],
+  );
+  assert.equal(plan.skipped, 1);
+  assert.equal(plan.buys, 3);
+  const reinvest = byId(rows, { targetGrowth: 8 }).value;
+  near(reinvest.log[1].amount, 1000 * 1.08 ** (1 / 12));
+  const ex = [close('2021-01-04', 100), ['2021-02-01', 100, 100, 100, 100, 2], close('2021-03-01', 100)];
+  near(byId(ex, { targetGrowth: 0, reinvest: false }).value.log[2].amount, 980);
+});
+
+test('contribution increase compounds after every 12 months from any starting month', () => {
+  const r = byId(data.rows, { start: '2019-07', end: '2021-07', raise: 10 });
+  near(r.growth.log[11].amount, 1000);
+  near(r.growth.log[12].amount, 1100);
+  near(r.growth.log[24].amount, 1210);
+  near(byId(data.rows, { raise: 0 }).growth.matched, 0);
+});
+
+test('matched difference equals an independent equal-monthly contribution replay', () => {
+  for (const reinvest of [false, true]) {
+    const p = { months: 60, reinvest };
+    const r = byId(data.rows, p);
+    for (const s of Object.values(r)) {
+      const flat = byId(data.rows, { ...p, amount: s.cost / 60 }).high;
+      near(s.matched, s.value - flat.value, 0.005);
+    }
+    near(r.extra.matched, r.extra.value - r.even.value);
+  }
 });
 
 test('ex-date purchases receive no dividend, old holdings reinvest at close or retain cash', () => {
@@ -97,16 +167,19 @@ test('annualization uses actual cash-flow dates, handles losses and short window
 test('default and custom horizons reconcile cash flows, terminal returns and matched budgets', () => {
   for (const months of [36, 60, 120, 180, 240, 0]) {
     const run = simulate(data.rows, { months });
-    const [base, pause, extra, open, even] = run.results;
+    const [base, pause, extra, even] = run.results;
     assert.equal(run.end, data.rows.at(-1)[0]);
     assert.equal(base.buys, months || run.months);
     assert.equal(base.cost, run.months * defaults.amount);
-    assert.equal(base.cost, open.cost);
     assert.equal(pause.buys + pause.skipped, run.months);
     near(extra.cost, even.cost);
     near(even.rate, base.rate);
     near(even.roi, base.roi);
     for (const s of run.results) {
+      assert.deepEqual(
+        s.log.filter((o) => o.kind !== '加仓').map((o) => [o.date, o.price]),
+        base.log.map((o) => [o.date, o.price]),
+      );
       near(s.profit, s.value - s.cost);
       near(
         s.cost,

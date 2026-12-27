@@ -10,7 +10,8 @@ console.table(
     cost: Math.round(r.cost),
     value: r.value.toFixed(2),
     profit: r.profit.toFixed(2),
-    roi: (r.roi * 100).toFixed(2),
-    xirr: (r.rate * 100).toFixed(2),
+    roi: r.roi == null ? null : (r.roi * 100).toFixed(2),
+    xirr: r.rate == null ? null : (r.rate * 100).toFixed(2),
+    matched: r.matched?.toFixed(2),
   })),
 );
