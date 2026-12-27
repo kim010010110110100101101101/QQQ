@@ -1,5 +1,9 @@
 # QQQ 定投实验室
 
+**简体中文** · [English documentation](README.en.md) · [English site](https://kim010010110110100101101101.github.io/QQQ/?lang=en)
+
+默认使用简体中文。点击页顶的 **English**（小屏幕显示 **EN**）即可切换，点击 **中文** 返回。英文链接可直接分享，离线版也能切换语言。
+
 [在线对比](https://kim010010110110100101101101.github.io/QQQ/) · [买入明细](https://kim010010110110100101101101.github.io/QQQ/#orders) · [回测说明](https://kim010010110110100101101101.github.io/QQQ/#method) · [数据更新记录](https://github.com/kim010010110110100101101101/QQQ/actions/workflows/pages.yml)
 
 如果每个月都按 QQQ 当月最贵的价格买入 1,000 美元，十年下来能赚多少？在同样不利的成交价格下，改变每月投入规则能带来多少差异？

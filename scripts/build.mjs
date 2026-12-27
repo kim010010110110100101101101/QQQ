@@ -9,6 +9,7 @@ const [template, style, mark, data, ...scripts] = await Promise.all(
     'data/qqq.json',
     'assets/engine.js',
     'assets/chart.js',
+    'assets/locale.js',
     'assets/app.js',
   ].map(read),
 );
